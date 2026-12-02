@@ -1,13 +1,14 @@
 #!/bin/zsh
 # wifi-prefer.sh: if the Mac is on a fallback Wi-Fi (for example a phone hotspot) and a
-# preferred network is in range, switch to the preferred one. Meant to be run
-# periodically by launchd (see install.sh). When not on a fallback network it exits
-# without scanning.
+# preferred network is in range, switch to the preferred one. Meant to be run by
+# launchd every few minutes and on every network change, including wake (see
+# install.sh). When not on a fallback network it exits without scanning.
 #
 #   wifi-prefer.sh           normal run (switches if needed)
 #   wifi-prefer.sh --check   report what it sees, never switches
 #
-# Log: ~/Library/Logs/wifi-prefer.log
+# Log: ~/Library/Logs/wifi-prefer.log      switch attempts only, trimmed past 200 KB
+#      ~/Library/Logs/wifi-prefer.lastrun  time and network of the last run
 
 # ---- edit these -------------------------------------------------------------
 PREFERRED=("YourHomeWiFi")           # networks to move to; first one in range wins
@@ -23,7 +24,15 @@ PATH=/usr/sbin:/usr/bin:/bin:/sbin
 IFACE=$(networksetup -listallhardwareports | awk '/^Hardware Port: (Wi-Fi|AirPort)$/ { getline; print $2; exit }')
 IFACE=${IFACE:-en0}
 
-log() { print -r -- "$(date '+%F %T') $*" >> "$LOG"; }
+LASTRUN="$HOME/Library/Logs/wifi-prefer.lastrun"   # one line, overwritten each run
+MAXLOG=200000                                      # bytes; trim the log past this
+
+log() {
+  print -r -- "$(date '+%F %T') $*" >> "$LOG"
+  if (( $(stat -f %z "$LOG") > MAXLOG )); then     # keep the newest 1000 lines
+    tail -n 1000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+  fi
+}
 
 current_ssid() {
   local out
@@ -70,6 +79,8 @@ if [[ $1 == --check ]]; then
   done
   exit 0
 fi
+
+print -r -- "$(date '+%F %T') on: ${cur:-<not connected>}" > "$LASTRUN"
 
 (( ${FALLBACK[(Ie)$cur]} )) || exit 0   # not on a fallback network: nothing to do
 

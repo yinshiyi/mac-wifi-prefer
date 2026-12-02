@@ -10,8 +10,9 @@ connected to something that works, it stays there, even if a network higher in t
 comes into range. So if you joined your phone hotspot while away and then come home,
 the Mac keeps using the hotspot until you switch by hand.
 
-This script runs every few minutes. If the Mac is on one of your fallback networks and a
-preferred network is visible, it switches.
+This script runs every few minutes and whenever the network changes (including after
+the Mac wakes). If the Mac is on one of your fallback networks and a preferred network
+is visible, it switches.
 
 ## How it works
 
@@ -26,8 +27,9 @@ preferred network is visible, it switches.
 5. If the Mac still is not on the preferred network, it logs that and waits 10 minutes
    before trying again.
 
-Tested on macOS 14.5 (Sonoma). There, step 3 failed with error -3900 for a saved
-WPA2 network, and step 4 did the switch (Wi-Fi was back within a few seconds).
+Tested on macOS 14.5 (Sonoma). There, step 3 failed for a saved WPA2 network (error
+-3900, or "Could not find network"), and step 4 did the switch, with Wi-Fi back within
+a few seconds.
 
 ## Setup
 
@@ -53,16 +55,23 @@ WPA2 network, and step 4 did the switch (Wi-Fi was back within a few seconds).
    ./install.sh          # or: ./install.sh 120  to check every 2 minutes
    ```
 
+   Besides the timer, the agent also runs on every network change. It watches
+   `/var/run/resolv.conf`, which macOS rewrites when you join or leave a network or the
+   Mac wakes, so a switch after wake does not wait for the next timer tick.
+
    The agent runs the script from where you cloned it, so keep the folder in place.
    Changes to the lists take effect on the next run without reinstalling.
 
 ## Logs
 
 ```zsh
-tail -f ~/Library/Logs/wifi-prefer.log
+tail -f ~/Library/Logs/wifi-prefer.log     # switch attempts
+cat ~/Library/Logs/wifi-prefer.lastrun     # when it last ran, and on which network
 ```
 
-A line is written only when the script tries to switch.
+- `wifi-prefer.log` gets a line only when the script tries to switch. If it grows past
+  200 KB, it is trimmed to the newest 1000 lines.
+- `wifi-prefer.lastrun` is a single line, overwritten on every run, so it never grows.
 
 ## Uninstall
 

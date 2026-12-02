@@ -1,5 +1,7 @@
 #!/bin/zsh
-# install.sh: run wifi-prefer.sh every N seconds as a launchd login agent.
+# install.sh: run wifi-prefer.sh as a launchd login agent, every N seconds and on
+# every network change (it watches /var/run/resolv.conf, which macOS rewrites when the
+# network changes, including after wake).
 #
 #   ./install.sh              install (default: every 300 s)
 #   ./install.sh 120          install, check every 120 s
@@ -37,6 +39,10 @@ cat > "$PLIST" <<EOF
     </array>
     <key>StartInterval</key>
     <integer>$INTERVAL</integer>
+    <key>WatchPaths</key>
+    <array>
+        <string>/var/run/resolv.conf</string>
+    </array>
     <key>RunAtLoad</key>
     <true/>
     <key>StandardErrorPath</key>
@@ -48,5 +54,5 @@ plutil -lint "$PLIST" >/dev/null
 
 launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
 launchctl bootstrap "$DOMAIN" "$PLIST"
-echo "installed $LABEL: runs $SCRIPT every $INTERVAL s"
-echo "log: ~/Library/Logs/wifi-prefer.log"
+echo "installed $LABEL: runs $SCRIPT every $INTERVAL s and on network changes"
+echo "log: ~/Library/Logs/wifi-prefer.log   last run: ~/Library/Logs/wifi-prefer.lastrun"
